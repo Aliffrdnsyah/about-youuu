@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About You — The 1975 | Interactive Lyric Experience</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Playfair Display (italic lyrics) & Inter (clean UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #4a0e1d;
+      --glass-bg: rgb(255, 255, 255);
+      --glass-border: rgb(255, 255, 255);
+      --glass-blur: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-dark);
+      color: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-lyric {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-style: italic;
+    }
+
+    /* Subtle film grain overlay */
+    .film-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      opacity: 0.045;
+      background-image: radial-gradient(rgba(255,255,255,0.6) 0.5px, transparent 0.5px);
+      background-size: 3px 3px;
+    }
+
+    /* Dynamic blurred background layers */
+    .bg-layer {
+      position: fixed;
+      inset: -40px;
+      background-size: cover;
+      background-position: center;
+      filter: blur(42px) grayscale(0%) brightness(0.32) contrast(1.1);
+      transform: scale(1.08);
+      opacity: 0;
+      transition: opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 0;
+    }
+
+    .bg-layer.active {
+      opacity: 0.4;
+    }
+
+    .bg-vignette {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(102, 20, 40, 0.55) 0%, rgba(42, 6, 15, 0.92) 100%);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Glassmorphic surface */
+    .glass-card {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Music Player transition between Centered Opening and Docked Mini-Player */
+    #player-card {
+      position: fixed;
+      z-index: 30;
+      transition:
+        top 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        left 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        bottom 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        right 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        padding 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Centered opening state */
+    #player-card.state-center {
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(92vw, 350px);
+      padding: 24px;
+      border-radius: 28px;
+    }
+
+    /* Docked mini-player state (Desktop: left-center; Mobile: bottom bar) */
+    #player-card.state-docked {
+      top: 50%;
+      left: 48px;
+      transform: translate(0, -50%) scale(0.92);
+      transform-origin: left center;
+      width: 248px;
+      padding: 18px;
+      border-radius: 22px;
+    }
+
+    @media (max-width: 900px) {
+      #player-card.state-docked {
+        top: auto;
+        bottom: 16px;
+        left: 50%;
+        transform: translate(-50%, 0);
+        width: min(94vw, 440px);
+        padding: 12px 16px;
+        border-radius: 20px;
+      }
+
+      #player-card.state-docked .player-inner {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+      }
+
+      #player-card.state-docked .album-wrap {
+        width: 48px !important;
+        height: 48px !important;
+        flex-shrink: 0;
+        border-radius: 10px !important;
+      }
+
+      #player-card.state-docked .meta-wrap {
+        text-align: left;
+        flex: 1;
+        min-width: 0;
+        margin-top: 0 !important;
+      }
+
+      #player-card.state-docked .controls-row {
+        margin-top: 0 !important;
+        gap: 8px;
+      }
+
+      #player-card.state-docked .progress-wrap {
+        display: none;
+      }
+
+      #player-card.state-docked .mobile-progress-bar {
+        display: block;
+      }
+
+      #player-card.state-docked .play-btn {
+        width: 40px !important;
+        height: 40px !important;
+      }
+
+      #player-card.state-docked .desktop-skip-btn {
+        display: none;
+      }
+    }
+
+    .album-wrap {
+      transition: all 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #player-card.state-center .album-wrap {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 18px;
+    }
+
+    #player-card.state-docked .album-wrap {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+    }
+
+    /* Slide card animations */
+    .slide-item {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      opacity: 0;
+      transform: scale(0.92) translate(0, 24px);
+      filter: blur(8px);
+      pointer-events: none;
+      transition:
+        opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 1.1s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .slide-item.active {
+      opacity: 1;
+      transform: scale(1) translate(0, 0);
+      filter: blur(0px);
+      pointer-events: auto;
+      z-index: 2;
+    }
+
+    .slide-item.exit {
+      opacity: 0;
+      transform: scale(0.96) translate(110px, -65px) rotate(1.5deg);
+      filter: blur(10px);
+      z-index: 1;
+    }
+
+    /* Grayscale vintage photo frame */
+    .photo-frame {
+      position: relative;
+      width: min(86vw, 560px);
+      aspect-ratio: 16 / 10;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72);
+      background: #141414;
+    }
+
+    @media (min-width: 901px) {
+      .stage-container {
+        padding-left: 280px;
+      }
+      .photo-frame {
+        width: min(56vw, 600px);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .stage-container {
+        padding-bottom: 92px;
+      }
+    }
+
+    .photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: grayscale(1%) contrast(1.06) brightness(0.92);
+      transition: transform 6s ease-out;
+    }
+
+    .slide-item.active .photo-frame img {
+      transform: scale(1.05);
+    }
+
+    .photo-frame::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.28) 100%);
+      pointer-events: none;
+    }
+
+    /* Word-by-word karaoke styling */
+    .lyric-line {
+      max-width: min(88vw, 680px);
+      text-align: center;
+      line-height: 1.32;
+      letter-spacing: -0.01em;
+    }
+
+    .lyric-word {
+      display: inline-block;
+      margin: 0 0.14em;
+      color: rgba(255, 255, 255, 0.36);
+      font-weight: 400;
+      transform: translateY(0px);
+      transition: color 0.28s ease, text-shadow 0.35s ease, transform 0.28s ease;
+    }
+
+    .lyric-word.past {
+      color: rgba(255, 255, 255, 0.78);
+      font-weight: 500;
+    }
+
+    .lyric-word.current {
+      color: #ffffff;
+      font-weight: 600;
+      text-shadow: 0 0 22px rgba(255, 255, 255, 0.75), 0 0 8px rgba(255, 255, 255, 0.45);
+      transform: translateY(-1px) scale(1.03);
+    }
+
+    /* Custom sleek range slider */
+    input[type="range"].seek-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].seek-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].seek-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Cross-Fading Blurred Background Layers -->
+  <div id="bg-layer-a" class="bg-layer active"></div>
+  <div id="bg-layer-b" class="bg-layer"></div>
+  <div class="bg-vignette"></div>
+  <div class="film-grain"></div>
+
+  <!-- Top Bar Actions (Minimalist) -->
+  <header class="fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-5 py-4 pointer-events-none">
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <span id="status-dot" class="w-2 h-2 rounded-full bg-white/30 transition-colors duration-300"></span>
+      <span class="text-[11px] uppercase tracking-[0.22em] text-white/50 font-medium">frdnsyah</span>
+    </div>
+  </header>
+
+  <!-- Centered Opening / Docked Mini-Player Card -->
+  <aside id="player-card" class="glass-card state-center">
+    <div class="player-inner flex flex-col">
+      <!-- Square Grayscale Album Cover -->
+      <div class="album-wrap relative overflow-hidden bg-neutral-900 shadow-2xl border border-white/10">
+        <img
+          id="album-cover-img"
+          src=""
+          onerror="this.src='https://placehold.co/600x600/171717/a3a3a3?text=About+You'"
+          alt="Album Cover"
+          class="w-full h-full object-cover placeholder contrast-110"
+        />
+      </div>
+
+      <!-- Song Title & Artist -->
+      <div class="meta-wrap mt-5 text-center">
+        <h1 id="song-title-display" class="text-lg font-medium tracking-tight text-white truncate">About You</h1>
+        <p id="song-artist-display" class="text-xs text-white/55 mt-0.5 truncate">The 1975</p>
+        <p id="audio-source-badge" class="text-[10px] text-white/35 mt-1.5 tracking-wide uppercase">Demo Timer Mode</p>
+      </div>
+
+      <!-- Progress / Seek Bar -->
+      <div class="progress-wrap mt-5">
+        <input id="seek-slider" type="range" min="0" max="66" step="0.1" value="0" class="seek-slider" aria-label="Seek timeline" />
+        <div class="flex justify-between text-[11px] text-white/45 mt-2 font-mono">
+          <span id="time-current">0:00</span>
+          <span id="time-duration">1:06</span>
+        </div>
+      </div>
+
+      <!-- Playback Controls -->
+      <div class="controls-row mt-5 flex items-center justify-center gap-5">
+        <!-- Restart / Previous -->
+        <button id="restart-btn" class="desktop-skip-btn text-white/55 hover:text-white transition p-2" title="Restart">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+          </svg>
+        </button>
+
+        <!-- Primary Play / Pause Button -->
+        <button
+          id="play-pause-btn"
+          class="play-btn w-12 h-12 rounded-full bg-white text-black flex items-center justify-center shadow-[0_0_25px_rgba(255,255,255,0.28)] hover:scale-105 active:scale-95 transition"
+          aria-label="Play or Pause"
+        >
+          <svg id="icon-play" class="w-5 h-5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+        </button>
+
+        <!-- Next Slide -->
+        <button id="next-slide-btn" class="desktop-skip-btn text-white/55 hover:text-white transition p-2" title="Next Slide">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Compact Mobile Progress Bar -->
+    <div class="mobile-progress-bar hidden w-full h-1 bg-white/15 rounded-full overflow-hidden mt-2.5">
+      <div id="mobile-progress-fill" class="h-full bg-white w-0 transition-all duration-150"></div>
+    </div>
+  </aside>
+
+  <!-- Main Synchronized Photo & Lyric Stage -->
+  <main id="stage" class="stage-container relative z-10 w-full h-full flex items-center justify-center pointer-events-none">
+    <div id="slides-wrapper" class="relative w-full h-full max-w-4xl mx-auto flex items-center justify-center">
+      <!-- Slides will be injected dynamically by JavaScript -->
+    </div>
+
+    <!-- Replay Overlay at End of Sequence -->
+    <div id="replay-overlay" class="absolute inset-0 z-20 flex flex-col items-center justify-center opacity-0 pointer-events-none transition-opacity duration-700">
+      <p class="font-lyric text-3xl sm:text-5xl text-white/90 tracking-wide mb-6 text-center px-6">
+        “About you?”
+      </p>
+      <button
+        id="replay-btn"
+        class="pointer-events-auto glass-card px-6 py-3 rounded-full text-sm text-white hover:bg-white/15 transition flex items-center gap-2.5"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span>Play Again</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Hidden Real Audio Element -->
+  <audio id="audio-element" preload="auto"></audio>
+
+  <script>
+    // =========================================================================
+    // PENGATURAN UTAMA (EDIT SEMUA FOTO, AUDIO, DAN LIRIK DI SINI)
+    // =========================================================================
+    const CONFIG = {
+      // Judul lagu & nama artis
+      title: "About You",
+      artist: "The 1975",
+
+      // Ganti path atau URL file MP3 kamu di sini.
+      // Contoh lokal: "audio/about-you.mp3" (taruh file MP3 di folder yang sama dengan index.html)
+      // Jika dikosongkan ("") atau file gagal dimuat, otomatis berjalan dengan timer simulasi.
+      audioSrc: "about you.mp3",
+
+      // Ganti URL atau path foto sampul album (cover art) di sini
+      coverArt: "55069.jpg",
+
+      // Durasi total timeline simulasi dalam detik (66 detik = 1 menit 6 detik / 01:06).
+      // Dipakai sebagai fallback jika file audio belum dimuat / metadata durasi belum tersedia.
+      duration: 66,
+
+      // Kompensasi delay lirik terhadap lagu (dalam detik).
+      // Diatur ke 0.5 untuk menghilangkan delay lirik sekitar 0,5 detik.
+      lyricOffset: 0.5,
+
+      // Daftar slide foto & lirik yang sudah disinkronkan tepat dengan vokal audio (0 - 66 detik / 01:06).
+      // - image: Ganti URL atau path foto kamu di sini (contoh: "img/foto1.jpg")
+      // - position: "top" (lirik di atas foto) atau "bottom" (lirik di bawah foto)
+      // - lyric: Teks lirik yang ditampilkan
+      // - startTime: Waktu mulai muncul (detik)
+      // - endTime: Waktu selesai / ganti ke slide berikutnya (detik)
+      slides: [
+        {
+          startTime: 3.5,
+          endTime: 7.5,
+          lyric: "I",
+          position: "top",
+          image: "55071.jpg"
+        },
+        {
+          startTime: 7.5,
+          endTime: 12.5,
+          lyric: "know a place",
+          position: "top",
+          image: "55072.jpg"
+        },
+        {
+          startTime: 12.5,
+          endTime: 22.5,
+          lyric: "It's somewhere I go when I need to remember your face",
+          position: "bottom",
+          image: "55073.jpg"
+        },
+        {
+          startTime: 22.5,
+          endTime: 26.5,
+          lyric: "We get married",
+          position: "top",
+          image: "IMG-20260713-WA0037.jpg"
+        },
+        {
+          startTime: 27.5,
+          endTime: 32.5,
+          lyric: "in our heads",
+          position: "bottom",
+          image: "55182.jpg"
+        },
+        {
+          startTime: 33.0,
+          endTime: 42.0,
+          lyric: "Something to do while we try to recall how we met",
+          position: "top",
+          image: "55184.jpg"
+        },
+        {
+          startTime: 43.0,
+          endTime: 48.0,
+          lyric: "Do you think I have forgotten?",
+          position: "bottom",
+          image: "55186.jpg"
+        },
+        {
+          startTime: 48.0,
+          endTime: 53.0,
+          lyric: "Do you think I have forgotten?",
+          position: "top",
+          image: "55187.jpg"
+        },
+        {
+          startTime: 53.0,
+          endTime: 58.0,
+          lyric: "Do you think I have forgotten?",
+          position: "bottom",
+          image: "55185.jpg"
+        },
+        {
+          startTime: 57.0,
+          endTime: 65.0,
+          lyric: "About you?",
+          position: "top",
+          image: "IMG-20261201-WA0185.jpg"
+        }
+      ]
+    };
+
+    // =========================================================================
+    // DOM References & State
+    // =========================================================================
+    let activeDuration = CONFIG.duration;
+    const slidesData = CONFIG.slides;
+
+    const playerCard = document.getElementById('player-card');
+    const playPauseBtn = document.getElementById('play-pause-btn');
+    const iconPlay = document.getElementById('icon-play');
+    const iconPause = document.getElementById('icon-pause');
+    const restartBtn = document.getElementById('restart-btn');
+    const nextSlideBtn = document.getElementById('next-slide-btn');
+    const seekSlider = document.getElementById('seek-slider');
+    const timeCurrentEl = document.getElementById('time-current');
+    const timeDurationEl = document.getElementById('time-duration');
+    const mobileProgressFill = document.getElementById('mobile-progress-fill');
+    const statusDot = document.getElementById('status-dot');
+    const slidesWrapper = document.getElementById('slides-wrapper');
+    const replayOverlay = document.getElementById('replay-overlay');
+    const replayBtn = document.getElementById('replay-btn');
+    const audioEl = document.getElementById('audio-element');
+    const audioSourceBadge = document.getElementById('audio-source-badge');
+    const albumCoverImg = document.getElementById('album-cover-img');
+    const songTitleDisplay = document.getElementById('song-title-display');
+    const songArtistDisplay = document.getElementById('song-artist-display');
+
+    const bgLayerA = document.getElementById('bg-layer-a');
+    const bgLayerB = document.getElementById('bg-layer-b');
+    let activeBgLayer = 'a';
+
+    let isPlaying = false;
+    let hasStarted = false;
+    let hasCustomAudio = false;
+    let currentTime = 0;
+    let activeSlideIndex = -1;
+    let lastTimestamp = null;
+    let rafId = null;
+
+    // Apply metadata from CONFIG
+    songTitleDisplay.textContent = CONFIG.title;
+    songArtistDisplay.textContent = CONFIG.artist;
+    albumCoverImg.src = CONFIG.coverArt;
+    seekSlider.max = activeDuration;
+
+    // Load audio from CONFIG if provided
+    if (CONFIG.audioSrc && CONFIG.audioSrc.trim() !== "") {
+      audioEl.src = CONFIG.audioSrc.trim();
+      audioEl.addEventListener('loadedmetadata', () => {
+        if (audioEl.duration && isFinite(audioEl.duration)) {
+          activeDuration = audioEl.duration;
+          seekSlider.max = activeDuration;
+          timeDurationEl.textContent = formatTime(activeDuration);
+        }
+      });
+      audioEl.addEventListener('canplay', () => {
+        hasCustomAudio = true;
+        audioSourceBadge.textContent = '';
+      }, { once: true });
+      audioEl.addEventListener('error', () => {
+        hasCustomAudio = false;
+        activeDuration = CONFIG.duration;
+        seekSlider.max = activeDuration;
+        timeDurationEl.textContent = formatTime(activeDuration);
+        audioSourceBadge.textContent = 'Demo Timer Mode';
+      }, { once: true });
+    }
+
+    // =========================================================================
+    // Initialize Slides & Background
+    // =========================================================================
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+    }
+
+    function setBackgroundImage(url) {
+      if (activeBgLayer === 'a') {
+        bgLayerB.style.backgroundImage = `url('${url}')`;
+        bgLayerB.classList.add('active');
+        bgLayerA.classList.remove('active');
+        activeBgLayer = 'b';
+      } else {
+        bgLayerA.style.backgroundImage = `url('${url}')`;
+        bgLayerA.classList.add('active');
+        bgLayerB.classList.remove('active');
+        activeBgLayer = 'a';
+      }
+    }
+
+    function buildSlides() {
+      slidesWrapper.innerHTML = '';
+
+      slidesData.forEach((slide, idx) => {
+        // Create Slide Element
+        const slideEl = document.createElement('div');
+        slideEl.className = 'slide-item';
+        slideEl.dataset.index = idx;
+
+        const lyricEl = document.createElement('div');
+        lyricEl.className = 'lyric-line font-lyric text-2xl sm:text-4xl md:text-[42px] px-4';
+
+        const words = slide.lyric.split(' ');
+        words.forEach((word, wIdx) => {
+          const span = document.createElement('span');
+          span.className = 'lyric-word';
+          span.textContent = word;
+          span.dataset.widx = wIdx;
+          lyricEl.appendChild(span);
+        });
+
+        const photoFrame = document.createElement('div');
+        photoFrame.className = 'photo-frame';
+        const img = document.createElement('img');
+        img.src = slide.image;
+        img.alt = slide.lyric;
+        img.onerror = function() {
+          this.src = `https://placehold.co/960x600/141414/a3a3a3?text=Slide+${idx + 1}`;
+        };
+        photoFrame.appendChild(img);
+
+        if (slide.position === 'top') {
+          slideEl.appendChild(lyricEl);
+          slideEl.appendChild(photoFrame);
+        } else {
+          slideEl.appendChild(photoFrame);
+          slideEl.appendChild(lyricEl);
+        }
+
+        slidesWrapper.appendChild(slideEl);
+      });
+
+      // Set initial ambient blurred background
+      if (slidesData.length > 0) {
+        bgLayerA.style.backgroundImage = `url('${slidesData[0].image}')`;
+      }
+    }
+
+    // =========================================================================
+    // Playback & Synchronization Loop
+    // =========================================================================
+    function updateUIForTime(t) {
+      currentTime = Math.min(Math.max(0, t), activeDuration);
+      seekSlider.value = currentTime;
+      timeCurrentEl.textContent = formatTime(currentTime);
+      mobileProgressFill.style.width = `${(currentTime / activeDuration) * 100}%`;
+
+      // Waktu efektif untuk sinkronisasi lirik & slide (kompensasi delay audio)
+      const lyricTime = currentTime + (CONFIG.lyricOffset || 0);
+
+      // Determine active slide
+      let foundIdx = -1;
+      for (let i = 0; i < slidesData.length; i++) {
+        if (lyricTime >= slidesData[i].startTime && lyricTime < slidesData[i].endTime) {
+          foundIdx = i;
+          break;
+        }
+      }
+
+      // Transition slides if changed
+      if (foundIdx !== activeSlideIndex) {
+        if (activeSlideIndex !== -1) {
+          const prevEl = slidesWrapper.querySelector(`.slide-item[data-index="${activeSlideIndex}"]`);
+          if (prevEl) {
+            prevEl.classList.remove('active');
+            prevEl.classList.add('exit');
+            setTimeout(() => prevEl.classList.remove('exit'), 1100);
+          }
+        }
+
+        if (foundIdx !== -1) {
+          const nextEl = slidesWrapper.querySelector(`.slide-item[data-index="${foundIdx}"]`);
+          if (nextEl) {
+            nextEl.classList.remove('exit');
+            nextEl.classList.add('active');
+          }
+          setBackgroundImage(slidesData[foundIdx].image);
+        }
+
+        activeSlideIndex = foundIdx;
+      }
+
+      // Word-by-word karaoke highlight
+      if (activeSlideIndex !== -1) {
+        const slide = slidesData[activeSlideIndex];
+        const slideEl = slidesWrapper.querySelector(`.slide-item[data-index="${activeSlideIndex}"]`);
+        if (slideEl) {
+          const wordSpans = slideEl.querySelectorAll('.lyric-word');
+          const duration = Math.max(0.5, slide.endTime - slide.startTime);
+          const progress = Math.min(1, Math.max(0, (lyricTime - slide.startTime) / (duration * 0.85)));
+          const activeWordIdx = Math.floor(progress * wordSpans.length);
+
+          wordSpans.forEach((span, idx) => {
+            span.classList.remove('past', 'current');
+            if (idx < activeWordIdx) {
+              span.classList.add('past');
+            } else if (idx === activeWordIdx) {
+              span.classList.add('current');
+            }
+          });
+        }
+      }
+
+      // Replay overlay at the end
+      if (currentTime >= activeDuration - 0.1 && hasStarted) {
+        pausePlayback();
+        replayOverlay.classList.remove('opacity-0', 'pointer-events-none');
+      } else {
+        replayOverlay.classList.add('opacity-0', 'pointer-events-none');
+      }
+    }
+
+    function tick(timestamp) {
+      if (!isPlaying) return;
+
+      if (hasCustomAudio && !audioEl.paused) {
+        updateUIForTime(audioEl.currentTime);
+      } else {
+        if (lastTimestamp === null) lastTimestamp = timestamp;
+        const delta = (timestamp - lastTimestamp) / 1000;
+        lastTimestamp = timestamp;
+        updateUIForTime(currentTime + delta);
+      }
+
+      if (isPlaying) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function startPlayback() {
+      if (!hasStarted) {
+        hasStarted = true;
+        playerCard.classList.remove('state-center');
+        playerCard.classList.add('state-docked');
+      }
+
+      if (currentTime >= activeDuration - 0.2) {
+        currentTime = 0;
+        if (hasCustomAudio) audioEl.currentTime = 0;
+      }
+
+      replayOverlay.classList.add('opacity-0', 'pointer-events-none');
+      isPlaying = true;
+      lastTimestamp = performance.now();
+      iconPlay.classList.add('hidden');
+      iconPause.classList.remove('hidden');
+      statusDot.classList.remove('bg-white/30');
+      statusDot.classList.add('bg-white');
+
+      if (hasCustomAudio) {
+        audioEl.play().catch(() => {
+          // Jika audio gagal diputar oleh browser, otomatis lanjut ke Demo Timer Mode
+          hasCustomAudio = false;
+          audioSourceBadge.textContent = 'Demo Timer Mode';
+          lastTimestamp = performance.now();
+        });
+      }
+
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function pausePlayback() {
+      isPlaying = false;
+      lastTimestamp = null;
+      iconPlay.classList.remove('hidden');
+      iconPause.classList.add('hidden');
+      statusDot.classList.add('bg-white/30');
+      statusDot.classList.remove('bg-white');
+
+      if (hasCustomAudio) {
+        audioEl.pause();
+      }
+      if (rafId) cancelAnimationFrame(rafId);
+    }
+
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+    playPauseBtn.addEventListener('click', () => {
+      if (isPlaying) pausePlayback();
+      else startPlayback();
+    });
+
+    restartBtn.addEventListener('click', () => {
+      currentTime = 0;
+      if (hasCustomAudio) audioEl.currentTime = 0;
+      updateUIForTime(0);
+      if (!isPlaying) startPlayback();
+    });
+
+    replayBtn.addEventListener('click', () => {
+      currentTime = 0;
+      if (hasCustomAudio) audioEl.currentTime = 0;
+      updateUIForTime(0);
+      startPlayback();
+    });
+
+    nextSlideBtn.addEventListener('click', () => {
+      const nextIdx = Math.min(slidesData.length - 1, activeSlideIndex + 1);
+      const nextTime = slidesData[nextIdx].startTime;
+      if (hasCustomAudio) audioEl.currentTime = nextTime;
+      updateUIForTime(nextTime);
+    });
+
+    seekSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (hasCustomAudio) audioEl.currentTime = val;
+      updateUIForTime(val);
+    });
+
+    // Boot
+    timeDurationEl.textContent = formatTime(activeDuration);
+    buildSlides();
+  </script>
+</body>
+</html>
